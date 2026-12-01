@@ -21,6 +21,7 @@ case class Failed(message: String, status: Status) {
 
 class Application(val controllerComponents: ControllerComponents, val config: Configuration) extends BaseController {
   private val logger = LoggerFactory.getLogger(getClass)
+  private val capiBaseUrl = config.getOptional[String]("capi.baseUrl")
 
   val apiKey = SecretKeeper.getApiKey(config).
     getOrElse(sys.error("You must provide a CAPI key, either in secrets manager, application.conf or as the API_KEY environment variable"))
@@ -57,7 +58,7 @@ class Application(val controllerComponents: ControllerComponents, val config: Co
   }
 
   private def rawRss(tagId: String, userApiKey: Option[String]): Future[Result] = {
-    val client = new CustomCapiClient(apiKey)
+    val client = new CustomCapiClient(apiKey, capiBaseUrl)
 
     val maxItems = 300
     val pageSize = 100
@@ -92,7 +93,7 @@ class Application(val controllerComponents: ControllerComponents, val config: Co
       itemResponses <- fetchItemsWithPagination(query)
       userApiKeyTier <- userApiKey.map { userApiKey =>
         // If an external partner has identified themselves using an api-key we will query to resolve the user tier
-        new CustomCapiClient(userApiKey).getResponse(ItemQuery(tagId).pageSize(0)).map { resp =>
+        new CustomCapiClient(userApiKey, capiBaseUrl).getResponse(ItemQuery(tagId).pageSize(0)).map { resp =>
           Some(resp.userTier)
         }
       }.getOrElse {
