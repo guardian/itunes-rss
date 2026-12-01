@@ -59,6 +59,9 @@ $ curl localhost:9000/{some-podcast-id}/podcast.xml
 $ sbt test
 ```
 
+To test the actual Debian release package without AWS credentials, see
+[Packaged RSS smoke test](smoke/README.md).
+
 ## Adding a new podcast flex URL for acast
 To add a new podcast flex URL for acast (a common request), add an `AcastLaunchGroup` entry to the `acastPodcasts` sequence in [`app/com/gu/itunes/iTunesRssItem.scala`](app/com/gu/itunes/iTunesRssItem.scala) using its `podcast.xml` file. You need to include:
 
