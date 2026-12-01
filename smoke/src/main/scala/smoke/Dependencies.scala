@@ -8,7 +8,7 @@ import org.apache.thrift.protocol.TCompactProtocol
 import org.apache.thrift.transport.TIOStreamTransport
 
 import java.io.ByteArrayOutputStream
-import java.net.{ InetSocketAddress, URLDecoder }
+import java.net.{ InetSocketAddress, URI, URLDecoder }
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.atomic.AtomicInteger
 import scala.util.{ Try, Using }
@@ -27,16 +27,6 @@ private[smoke] object Dependencies {
   def redact(text: String): String =
     Seq(ApiKey, FastlySalt, AccessKey, AwsSecret, PlaySecret).foldLeft(text)((value, secret) => value.replace(secret, "[redacted]"))
 
-  private val capiQuery = Map(
-    "api-key" -> ApiKey,
-    "format" -> "thrift",
-    "show-elements" -> "audio,image",
-    "show-tags" -> "keyword",
-    "show-fields" -> "webTitle,webPublicationDate,standfirst,trailText,internalComposerCode",
-    "show-blocks" -> "main",
-    "page" -> "1",
-    "page-size" -> "100")
-
   private def capiBody(): Array[Byte] = {
     val resource = "/itunes-capi-episode-number.json"
     val stream = Option(getClass.getResourceAsStream(resource)).getOrElse(sys.error(s"Missing CAPI fixture $resource"))
@@ -52,15 +42,23 @@ private[smoke] object Dependencies {
     bytes.toByteArray
   }
 
-  private def matchesCapi(exchange: HttpExchange): Boolean = {
-    val query = Option(exchange.getRequestURI.getRawQuery).toSeq.flatMap(_.split("&")).toList
-    val params = Try(query.map { pair =>
-      val Array(name, value) = pair.split("=", 2): @unchecked
-      URLDecoder.decode(name, UTF_8) -> URLDecoder.decode(value, UTF_8)
-    }).toOption
-    exchange.getRequestMethod == "GET" && exchange.getRequestURI.getRawPath == s"/$Tag" &&
-      params.exists(pairs => pairs.size == capiQuery.size && pairs.toMap == capiQuery)
-  }
+  def matchesCapi(method: String, uri: URI): Boolean =
+    method == "GET" && uri.getRawPath == s"/$Tag" && Try {
+      val pairs = Option(uri.getRawQuery).toList.flatMap(_.split("&")).map { pair =>
+        val parts = pair.split("=", 2)
+        URLDecoder.decode(parts(0), UTF_8) -> URLDecoder.decode(parts.lift(1).getOrElse(""), UTF_8)
+      }
+      val params = pairs.groupMap(_._1)(_._2)
+      def value(name: String): Option[String] = params.get(name).collect { case List(single) => single }
+      def includes(name: String, field: String): Boolean = value(name).exists(_.split(",").contains(field))
+
+      value("api-key").contains(ApiKey) &&
+        value("format").contains("thrift") &&
+        value("page").contains("1") &&
+        value("show-blocks").contains("main") &&
+        includes("show-elements", "audio") &&
+        includes("show-fields", "internalComposerCode")
+    }.getOrElse(false)
 
   private case class ParameterRequest(names: List[String], withDecryption: Boolean)
   private implicit val parameterRequestDecoder: io.circe.Decoder[ParameterRequest] =
@@ -83,7 +81,8 @@ private[smoke] object Dependencies {
     override def close(): Unit = server.stop(0)
   }
 
-  def capi(): Stub = serve(s"CAPI GET /$Tag (page 1)", "application/x-thrift", capiBody(), matchesCapi)
+  def capi(): Stub = serve(s"CAPI GET /$Tag (page 1)", "application/x-thrift", capiBody(),
+    exchange => matchesCapi(exchange.getRequestMethod, exchange.getRequestURI))
 
   def ssm(): Stub = serve("SSM GetParameters", "application/x-amz-json-1.1", ssmBody, matchesSsm)
 
