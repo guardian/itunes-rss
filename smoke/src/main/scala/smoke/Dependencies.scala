@@ -51,10 +51,15 @@ private[smoke] object Dependencies {
       val params = pairs.groupMap(_._1)(_._2)
       def value(name: String): Option[String] = params.get(name).collect { case List(single) => single }
       def includes(name: String, field: String): Boolean = value(name).exists(_.split(",").contains(field))
+      val validPageSize = params.get("page-size").forall {
+        case List(size) => size.toIntOption.exists(_ > 0)
+        case _ => false
+      }
 
       value("api-key").contains(ApiKey) &&
         value("format").contains("thrift") &&
         value("page").contains("1") &&
+        validPageSize &&
         value("show-blocks").contains("main") &&
         includes("show-elements", "audio") &&
         includes("show-fields", "internalComposerCode")
