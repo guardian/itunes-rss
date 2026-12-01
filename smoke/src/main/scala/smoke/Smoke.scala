@@ -5,7 +5,6 @@ import java.net.{ InetAddress, ProxySelector, ServerSocket, URI }
 import java.net.http.{ HttpClient, HttpRequest, HttpResponse }
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{ Files, Path }
-import java.time.Duration
 import java.util.concurrent.{ ExecutionException, TimeoutException }
 import java.util.concurrent.TimeUnit.{ MILLISECONDS, SECONDS }
 import scala.concurrent.duration._
@@ -117,12 +116,8 @@ object Smoke {
       launcher.toString,
       s"-Dhttp.address=${Dependencies.Host}",
       s"-Dhttp.port=$port",
-      s"-Duser.dir=$work",
       s"-Duser.home=$work",
-      s"-Djava.io.tmpdir=$work",
       s"-Dcapi.baseUrl=$capi",
-      "-Dpidfile.path=/dev/null",
-      "-Dstage=LOCAL",
       // Refuse non-loopback requests if the CAPI or AWS endpoint override is ever ignored.
       "-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=1",
       "-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=1",
@@ -181,7 +176,7 @@ object Smoke {
   private case class Response(status: Int, body: String)
 
   private def get(url: String, timeoutMillis: Int): Response = {
-    val request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMillis(timeoutMillis)).build()
+    val request = HttpRequest.newBuilder(URI.create(url)).build()
     val pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofString(UTF_8))
     try {
       val response = pending.get(timeoutMillis.toLong, MILLISECONDS)

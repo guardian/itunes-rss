@@ -9,7 +9,7 @@ sbt 'Debian / packageBin'
 sbt "smoke/runMain smoke.Smoke \"$PWD/target/podcasts-rss_1.0_all.deb\""
 ```
 
-The smoke takes an absolute path to an existing `.deb`. It uses `dpkg-deb -x` and runs the extracted executable at `usr/share/podcasts-rss/bin/podcasts-rss`. It does not use the installed `/usr/bin/podcasts-rss` link, the systemd unit, or `sbt run`. The launcher starts Play in production mode with its packaged configuration and real application loader. The harness sets `http.address`, `http.port`, `capi.baseUrl` and local home, working, and temporary directories. All three listeners use `127.0.0.1` and per-run ports.
+The smoke takes an absolute path to an existing `.deb`. It uses `dpkg-deb -x` and runs the extracted executable at `usr/share/podcasts-rss/bin/podcasts-rss`. It does not use the installed `/usr/bin/podcasts-rss` link, the systemd unit, or `sbt run`. The launcher starts Play in production mode with its packaged configuration and real application loader. The harness starts the process in a fresh working directory with an isolated home, and sets `http.address`, `http.port`, and `capi.baseUrl`. All three listeners use `127.0.0.1` and per-run ports.
 
 The runner supplies dummy CAPI and Fastly values so the app does not look them up in Secrets Manager. The real Play signing-secret supplier uses dummy AWS credentials, an explicit `eu-west-1` region and the loopback `AWS_ENDPOINT_URL`. The SSM stub accepts only `AmazonSSM.GetParameters` with decryption for `/ANY/content-api/podcasts-rss/play-secret`. Its AWS JSON reply has one version-1 `SecureString` with a fixed synthetic value. The runner checks that the packaged process made the read. No AWS auth, Docker, or installed service is required.
 
