@@ -24,3 +24,17 @@ The CAPI stub accepts only the expected first-page query for `technology/series/
 Re-run the same command against the same `.deb` to reproduce. To check the negative path locally, temporarily change `ExpectedEnclosure` in [`Feed.scala`](src/main/scala/smoke/Feed.scala) and re-run without rebuilding the package. The runner stops the app and the stubs and deletes extracted files and logs when it exits normally or reports a failure.
 
 This covers the packaged Play startup, the signing-parameter read and CAPI-to-RSS rendering. It does not cover `.deb` installation or maintainer scripts, systemd, EC2, IAM and secret rotation, live CAPI, deployed routing or DNS. Those belong in deployed CODE checks.
+
+## Release gate and hosted verification
+
+The build uploads one bundle per attempt. The packaged smoke and Riff-Raff both download that bundle by the build's artifact ID. The archive keeps `target/` and `cdk/cdk.out/` relative to the checkout. Riff-Raff requires successful build, harness check and packaged smoke jobs; pull requests never publish.
+
+To verify the gate on GitHub Actions without publishing a release, use a non-publishing validation repository and replace the Riff-Raff action with a harmless step that checks the three downloaded paths. Leave the job's dependencies and eligibility condition intact:
+
+| Run | Expected job outcomes |
+| --- | --- |
+| Pull request | Build, harness and smoke pass; Riff-Raff is skipped. |
+| Eligible push or manual run | Build, harness and smoke pass; the harmless publication step runs and finds the `.deb` and both templates. |
+| Eligible run with a wrong `ExpectedEnclosure` | Readiness passes but the feed assertion fails; Riff-Raff is skipped. |
+| Eligible run with a forced failure in `smoke-harness-checks` only | The packaged smoke still passes; Riff-Raff is skipped. |
+| Full rerun and failed-job rerun | Check the artifact IDs in the upload and download logs. Both consumers must take the recorded build output; if the build reruns, its attempt-qualified upload must not collide. If the build is reused, rerun within the seven-day artifact retention window. |
