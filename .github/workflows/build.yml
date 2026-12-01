@@ -9,6 +9,8 @@ on:
 jobs:
   itunes-rss:
     runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
 
     permissions:
       contents: read
@@ -50,20 +52,52 @@ jobs:
           files: junit-tests/*.xml
 
       - name: Upload deployable artifacts
-        uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        id: artifact
+        uses: actions/upload-artifact@v7
         with:
-          name: riff-raff-artifacts
+          name: riff-raff-artifacts-${{ github.run_attempt }}
+          # The common root is the checkout, preserving cdk/cdk.out/ and target/.
           path: |
             cdk/cdk.out/PodcastsRss-PROD.template.json
             cdk/cdk.out/PodcastsRss-CODE.template.json
             target/podcasts-rss_1.0_all.deb
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
+
+  smoke-harness-checks:
+    name: Check smoke harness
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: guardian/setup-scala@v1
+      - name: Test and check Scalariform formatting
+        run: |
+          sbt 'smoke/Compile/scalariformFormat' 'smoke/Test/scalariformFormat' 'smoke/test'
+          git diff --exit-code -- smoke/src
+
+  packaged-rss-smoke:
+    name: Smoke test packaged RSS
+    needs: itunes-rss
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: guardian/setup-scala@v1
+      - uses: actions/download-artifact@v8
+        with:
+          # An empty input downloads all artifacts. A nonnumeric ID fails instead.
+          artifact-ids: ${{ needs.itunes-rss.outputs.artifact-id || 'missing-artifact-id' }}
+          path: .
+      - name: Run the packaged RSS smoke
+        run: sbt "smoke/runMain smoke.Smoke \"$PWD/target/podcasts-rss_1.0_all.deb\""
 
   riff-raff:
-    if: github.event_name != 'pull_request'
-    needs: itunes-rss
+    if: success() && github.event_name != 'pull_request'
+    needs: [itunes-rss, smoke-harness-checks, packaged-rss-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -72,9 +106,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: riff-raff-artifacts
+          artifact-ids: ${{ needs.itunes-rss.outputs.artifact-id || 'missing-artifact-id' }}
+          path: .
       - uses: guardian/actions-riff-raff@v4
         with:
           configPath: conf/riff-raff.yaml

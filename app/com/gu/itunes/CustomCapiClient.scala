@@ -13,7 +13,9 @@ import org.slf4j.LoggerFactory
 import scala.concurrent.duration._
 import scala.concurrent.{ ExecutionContext, Future, Promise }
 
-class CustomCapiClient(val apiKey: String) extends ContentApiClient {
+class CustomCapiClient(val apiKey: String, baseUrl: Option[String] = None) extends ContentApiClient {
+  override def targetUrl: String = baseUrl.getOrElse(super.targetUrl)
+
   private val logger = LoggerFactory.getLogger(getClass)
 
   implicit val executor: ScheduledExecutor = ScheduledExecutor()
