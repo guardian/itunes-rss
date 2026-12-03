@@ -51,6 +51,15 @@ jobs:
         with:
           files: junit-tests/*.xml
 
+      - name: Test and check smoke harness formatting
+        run: |
+          sbt 'smoke/Compile/scalariformFormat' 'smoke/Test/scalariformFormat' 'smoke/test'
+          git diff --exit-code -- smoke/src
+
+      - name: Smoke test the release package
+        timeout-minutes: 10
+        run: sbt "smoke/runMain smoke.Smoke \"$PWD/target/podcasts-rss_1.0_all.deb\""
+
       - name: Upload deployable artifacts
         id: artifact
         uses: actions/upload-artifact@v7
@@ -64,40 +73,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  smoke-harness-checks:
-    name: Check smoke harness
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: guardian/setup-scala@v1
-      - name: Test and check Scalariform formatting
-        run: |
-          sbt 'smoke/Compile/scalariformFormat' 'smoke/Test/scalariformFormat' 'smoke/test'
-          git diff --exit-code -- smoke/src
-
-  packaged-rss-smoke:
-    name: Smoke test packaged RSS
-    needs: itunes-rss
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: guardian/setup-scala@v1
-      - uses: actions/download-artifact@v8
-        with:
-          # An empty input downloads all artifacts. A nonnumeric ID fails instead.
-          artifact-ids: ${{ needs.itunes-rss.outputs.artifact-id || 'missing-artifact-id' }}
-          path: .
-      - name: Run the packaged RSS smoke
-        run: sbt "smoke/runMain smoke.Smoke \"$PWD/target/podcasts-rss_1.0_all.deb\""
-
   riff-raff:
-    if: success() && github.event_name != 'pull_request'
-    needs: [itunes-rss, smoke-harness-checks, packaged-rss-smoke]
+    if: github.event_name != 'pull_request'
+    needs: itunes-rss
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -108,6 +86,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: actions/download-artifact@v8
         with:
+          # An empty input downloads all artifacts. A nonnumeric ID fails instead.
           artifact-ids: ${{ needs.itunes-rss.outputs.artifact-id || 'missing-artifact-id' }}
           path: .
       - uses: guardian/actions-riff-raff@v4

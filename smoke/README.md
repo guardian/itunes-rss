@@ -27,14 +27,14 @@ This covers the packaged Play startup, the signing-parameter read and CAPI-to-RS
 
 ## Release gate and hosted verification
 
-The build uploads one bundle per attempt. The packaged smoke and Riff-Raff both download that bundle by the build's artifact ID. The archive keeps `target/` and `cdk/cdk.out/` relative to the checkout. Riff-Raff requires successful build, harness check and packaged smoke jobs; pull requests never publish.
+The build checks the smoke harness tests and formatting, then smoke tests the candidate `.deb` before uploading one bundle per attempt. Riff-Raff downloads that bundle by the build's artifact ID. The archive keeps `target/` and `cdk/cdk.out/` relative to the checkout. Pull requests never publish.
 
 To verify the gate on GitHub Actions without publishing a release, use a non-publishing validation repository and replace the Riff-Raff action with a harmless step that checks the three downloaded paths. Leave the job's dependencies and eligibility condition intact:
 
 | Run | Expected job outcomes |
 | --- | --- |
-| Pull request | Build, harness and smoke pass; Riff-Raff is skipped. |
-| Eligible push or manual run | Build, harness and smoke pass; the harmless publication step runs and finds the `.deb` and both templates. |
-| Eligible run with a wrong `ExpectedEnclosure` | Readiness passes but the feed assertion fails; Riff-Raff is skipped. |
-| Eligible run with a forced failure in `smoke-harness-checks` only | The packaged smoke still passes; Riff-Raff is skipped. |
-| Full rerun and failed-job rerun | Check the artifact IDs in the upload and download logs. Both consumers must take the recorded build output; if the build reruns, its attempt-qualified upload must not collide. If the build is reused, rerun within the seven-day artifact retention window. |
+| Pull request | The build passes, including the harness and packaged smoke; Riff-Raff is skipped. |
+| Eligible push or manual run | The build passes; the harmless publication step runs and finds the `.deb` and both templates. |
+| Eligible run with a wrong `ExpectedEnclosure` | Readiness passes but the feed assertion fails; the build skips upload and Riff-Raff is skipped. |
+| Eligible run with a failing harness unit test or formatting check | The build skips the packaged smoke and upload; Riff-Raff is skipped. |
+| Full rerun and failed-job rerun | Check the artifact IDs in the upload and download logs. Riff-Raff must use the recorded build output. If the build reruns, its attempt-qualified upload must not collide. If the build is reused, rerun within the seven-day artifact retention window. |
