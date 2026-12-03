@@ -27,7 +27,7 @@ This covers the packaged Play startup, the signing-parameter read and CAPI-to-RS
 
 ## Release gate and hosted verification
 
-The build checks the smoke harness tests and formatting, then smoke tests the candidate `.deb` before uploading one bundle per attempt. Riff-Raff downloads that bundle by the build's artifact ID. The archive keeps `target/` and `cdk/cdk.out/` relative to the checkout. Pull requests never publish.
+The build checks the smoke harness tests and formatting, smoke tests the candidate `.deb`, and verifies that the package and both CDK templates are present and nonempty before uploading one bundle per attempt. Riff-Raff downloads that bundle by the build's artifact ID. The archive keeps `target/` and `cdk/cdk.out/` relative to the checkout. Pull requests never publish.
 
 To verify the gate on GitHub Actions without publishing a release, use a non-publishing validation repository and replace the Riff-Raff action with a harmless step that checks the three downloaded paths. Leave the job's dependencies and eligibility condition intact:
 
