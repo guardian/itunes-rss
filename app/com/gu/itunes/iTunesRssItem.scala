@@ -157,8 +157,9 @@ class iTunesRssItem(val podcast: Content, val tagId: String, asset: Asset, eleme
         //  Reverberate has been transferred to Acast hosted platform
         //        AcastLaunchGroup(new DateTime(2021, 1, 19, 0, 0), Seq(
         //          "music/series/reverberate")),
-        AcastLaunchGroup(new DateTime(2021, 6, 8, 0, 0), Seq(
-          "lifeandstyle/series/comforteatingwithgracedent")),
+        //  Comfort Eating has been transferred to Acast hosted platform
+        //        AcastLaunchGroup(new DateTime(2021, 6, 8, 0, 0), Seq(
+        //          "lifeandstyle/series/comforteatingwithgracedent")),
         AcastLaunchGroup(new DateTime(2021, 9, 1, 0, 0), Seq(
           "australia-news/series/australia-reads")),
         AcastLaunchGroup(new DateTime(2021, 10, 5, 0, 0), Seq(
