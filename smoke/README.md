@@ -3,13 +3,11 @@
 Run from the repository root on Linux with Corretto 11 (see `.tool-versions`), sbt, Bash, coreutils and `dpkg-deb` (from `dpkg`). If you are building the package rather than downloading the `target/podcasts-rss_1.0_all.deb` file from the workflow's release bundle, install `fakeroot` as well.
 
 ```sh
-# Only needed if you don't already have the candidate .deb
-sbt 'Debian / packageBin'
-
-sbt "smoke/runMain smoke.Smoke \"$PWD/target/podcasts-rss_1.0_all.deb\""
+./scripts/test-smoke.sh                           # Build fresh
+./scripts/test-smoke.sh "/path/to/candidate.deb"   # Replay without rebuilding
 ```
 
-The smoke takes an absolute path to an existing `.deb`. It uses `dpkg-deb -x` and runs the extracted executable at `usr/share/podcasts-rss/bin/podcasts-rss`. It does not use the installed `/usr/bin/podcasts-rss` link, the systemd unit, or `sbt run`. The launcher starts Play in production mode with its packaged configuration and real application loader. The harness starts the process in a fresh working directory with an isolated home, and sets `http.address`, `http.port`, and `capi.baseUrl`. All three listeners use `127.0.0.1` and per-run ports.
+Both the wrapper and CI's `./smoke/run` accept paths relative to the caller and paths containing spaces. The runner bounds sbt and the harness to nine minutes, with a 15-second grace period. The smoke uses `dpkg-deb -x` and runs the extracted executable at `usr/share/podcasts-rss/bin/podcasts-rss`. It does not use the installed `/usr/bin/podcasts-rss` link, the systemd unit, or `sbt run`. The launcher starts Play in production mode with its packaged configuration and real application loader. The harness starts the process in a fresh working directory with an isolated home, and sets `http.address`, `http.port`, and `capi.baseUrl`. All three listeners use `127.0.0.1` and per-run ports.
 
 The runner supplies dummy CAPI and Fastly values so the app does not look them up in Secrets Manager. The real Play signing-secret supplier uses dummy AWS credentials, an explicit `eu-west-1` region and the loopback `AWS_ENDPOINT_URL`. The SSM stub accepts only `AmazonSSM.GetParameters` with decryption for `/ANY/content-api/podcasts-rss/play-secret`. Its AWS JSON reply has one version-1 `SecureString` with a fixed synthetic value. The runner checks that the packaged process made the read. No AWS auth, Docker, or installed service is required.
 

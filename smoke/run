@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+unset CDPATH
+
+if [[ $# != 1 ]]; then
+  echo "Usage: smoke/run PACKAGE.deb" >&2
+  exit 2
+fi
+if [[ ! -f $1 || ! -r $1 || ! -s $1 ]]; then
+  echo "Debian package must be a readable, nonempty regular file: $1" >&2
+  exit 1
+fi
+
+package=$(realpath -e -- "$1")
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+export ITUNES_RSS_SMOKE_PACKAGE="$package"
+exec timeout --kill-after=15s 9m sbt 'smoke / runMain smoke.Smoke'
