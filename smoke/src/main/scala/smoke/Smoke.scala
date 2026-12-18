@@ -22,10 +22,13 @@ object Smoke {
     .build()
 
   def main(args: Array[String]): Unit = {
-    require(args.length == 1, "Usage: sbt 'smoke/runMain smoke.Smoke /absolute/path/to/package.deb'")
+    val usage = "Usage: smoke/run PACKAGE.deb or sbt 'smoke/runMain smoke.Smoke /absolute/path/to/package.deb'"
+    require(args.length <= 1, usage)
+    val packagePath = args.headOption.orElse(sys.env.get("ITUNES_RSS_SMOKE_PACKAGE"))
+      .getOrElse(throw new IllegalArgumentException(usage))
     require(scala.util.Properties.isLinux, "The packaged RSS smoke requires Linux")
     require(Runtime.version().feature() == 11, "The packaged RSS smoke requires Java 11")
-    val artifact = Path.of(args(0)).normalize()
+    val artifact = Path.of(packagePath).normalize()
     require(artifact.isAbsolute, "Pass an absolute path to the Debian package")
     require(Files.isRegularFile(artifact) && Files.isReadable(artifact), s"Debian package is missing or unreadable: $artifact")
 
