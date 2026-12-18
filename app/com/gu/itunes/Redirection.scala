@@ -13,8 +13,6 @@ object Redirection {
     Documentation: https://help.apple.com/itc/podcasts_connect/#/itca489031e0
   */
 
-  val BaseUrl = "https://www.theguardian.com"
-
   sealed trait Redirect
   case class TagRedirect(tagId: String) extends Redirect
   case class ExternalRedirect(url: String) extends Redirect
